@@ -381,6 +381,8 @@
     <string name="settings_phone_messages_panel">Side Panel</string>
     <string name="settings_phone_messages_bubbles">On the Bubbles</string>
     <string name="unit_seconds">sec</string>
+    <string name="settings_ps_audio">Play PlayStation sound on this device</string>
+    <string name="settings_ps_audio_short">While translation is running, game sound also plays on this device. If you hear an echo, turn the TV down.</string>
     <string name="settings_xbox_audio">Play Xbox sound on this device</string>
     <string name="settings_xbox_audio_short">While remote play is running, the Xbox mutes the TV and sends game sound only to this device (an Xbox limitation). If you turn this off, the game has no sound. To hear it from the TV or speakers, connect this phone to a Bluetooth speaker or headphones.</string>
     <string name="running_now">Now</string>

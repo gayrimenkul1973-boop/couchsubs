@@ -752,6 +752,7 @@ class TranslationService : Service() {
     @Volatile private var styleListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     @Volatile private var targetListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     @Volatile private var xboxAudioListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+    @Volatile private var psAudioListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     @Volatile private var poolListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     @Volatile private var translationListener: AutoCloseable? = null
 
@@ -1143,6 +1144,7 @@ class TranslationService : Service() {
         targetListener = settings.onTargetChanged { targetChanged() }
         // Xbox sesi çeviri sürerken hemen değişir; Xbox'a yeni oturum açılmaz (#871, iPhone/Mac/Windows ile aynı).
         xboxAudioListener = settings.onXboxAudioChanged { session?.setPlayAudio(settings.xboxAudioOnDevice) }
+        psAudioListener = settings.onPsAudioChanged { (session as? StreamSession)?.setPlayAudio(settings.psAudioOnDevice) }
         region = settings.region
         extraAreas = settings.extraAreas.watched(settings.areaPreset)
         fullScreenArea = settings.areaPreset == com.couchsubs.mobile.core.AreaPreset.FULL
@@ -1454,7 +1456,8 @@ class TranslationService : Service() {
                 ?: xboxConsole?.let { XboxStreamSession(this, Services.xboxAuth, Services.xboxOpenSession, it, onFrame, stateOf, ::describeXbox,
                     playAudio = settings.xboxAudioOnDevice) }
                 ?: StreamSession(settings.console ?: console!!, accountId!!, onFrame, stateOf,
-                    onConsoleMoved = { moved -> settings.console = moved }, loginPasscode = settings.loginPasscode)
+                    onConsoleMoved = { moved -> settings.console = moved }, loginPasscode = settings.loginPasscode,
+                    playAudio = settings.psAudioOnDevice)
         }
         sourceFactory = makeSource
         val source = makeSource()
@@ -2542,6 +2545,8 @@ class TranslationService : Service() {
         targetListener = null
         xboxAudioListener?.let(settings::removeListener)
         xboxAudioListener = null
+        psAudioListener?.let(settings::removeListener)
+        psAudioListener = null
         areasListener?.let(settings::removeListener)
         areasListener = null
         poolListener?.let(settings::removeListener)

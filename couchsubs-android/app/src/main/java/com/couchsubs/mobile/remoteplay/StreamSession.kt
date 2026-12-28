@@ -888,7 +888,7 @@ class PictureWatchdog {
 /**
  * PS5'e (ikinci hesapla) Remote Play bağlantısı kurar; görüntü MediaCodec'le yüzeysiz çözülür, her karenin parlaklık
  * düzlemi yerel tarafta kopyalanıp [onFrame]'e verilir (kare yalnız çağrı süresince geçerlidir; çözücünün iş
- * parçacığında çağrılır, kısa sürmeli). Ses kapalıdır, kol girdisi gönderilmez. Bağlantı koparsa
+ * parçacığında çağrılır, kısa sürmeli). Oyun sesi ayar açıksa bu cihazda çalınır, kol girdisi gönderilmez. Bağlantı koparsa
  * kendiliğinden yeniden bağlanır; PS5 uyuyorsa uyandırılır, adresi değiştiyse ağda yeniden bulunur. Windows'taki
  * StreamSession.cs ile aynı akış.
  */
@@ -902,7 +902,16 @@ class StreamSession(
     private val height: Int = 1080,
     /** PS5 bu hesap için giriş şifresi isterse gönderilecek 4 hane (Ayarlar'da kayıtlıysa). */
     private val loginPasscode: String? = null,
+    playAudio: Boolean = true,
 ) : FrameSource {
+    @Volatile private var playAudio = playAudio
+    @Volatile private var audio: PsAudioPlayer? = null
+
+    override fun setPlayAudio(enabled: Boolean) {
+        playAudio = enabled
+        audio?.muted = !enabled
+    }
+
     internal companion object {
         const val TAG = "CouchSubsSession"
 
@@ -1141,10 +1150,13 @@ class StreamSession(
         if (swapDecoder) Backend.breadcrumb("PS5: önceki oturumda görüntü gelmedi; öbür çözücü türüyle deneniyor")
         // Bağlantı sık koptuysa 720p (yerel taraf yüksekliğe göre 720p ön ayarını seçer).
         val low = quality.lowered && height > 720
+        val player = PsAudioPlayer(muted = !playAudio)
+        audio = player
         val ptr = NativeBridge.sessionStart(c.host, c.registKey, c.morning, accountId, if (low) 1280 else width,
             if (low) 720 else height, c.kind == ConsoleKind.PS5, frames,
-            swapDecoder, listener, outcome)
+            swapDecoder, listener, outcome, player)
         if (ptr == 0L) {
+            player.release()
             Log.w(TAG, "PS5 oturumu başlatılamadı (${c.host}): ${outcome.errors}")
             scheduleReconnect(current, SessionState.Disconnected(DisconnectKind.OTHER, outcome.errorLines.lastOrNull() ?: "session could not be started"))
             return
@@ -1169,6 +1181,8 @@ class StreamSession(
             Backend.breadcrumb(line)
             // Çözücünün çıkış iş parçacığını da bekler: dönünce [onFrame] bir daha çağrılmaz.
             NativeBridge.sessionStop(ptr)
+            audio?.release()
+            audio = null
         }
         // Kapanırken gelen son kare bekçiyi yeniden kurmasın diye durdurmadan sonra.
         watchdog.ended()

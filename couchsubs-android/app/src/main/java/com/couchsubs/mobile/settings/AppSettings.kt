@@ -429,6 +429,11 @@ class AppSettings(context: Context) : AreaStore {
         get() = prefs.getBoolean("xboxAudioOnDevice", true)
         set(value) = prefs.edit().putBoolean("xboxAudioOnDevice", value).apply()
 
+    /** PS5/PS4 oyun sesi bu cihazda da çalınır. */
+    var psAudioOnDevice: Boolean
+        get() = prefs.getBoolean("psAudioOnDevice", true)
+        set(value) = prefs.edit().putBoolean("psAudioOnDevice", value).apply()
+
     /** Değişmeyen altyazı bölgesi 20 yerine en fazla 2 kare yeniden kullanılır (Mac/Windows ile aynı); varsayılan kapalı. */
     var fastSubtitleDetection: Boolean
         get() = prefs.getBoolean("fastSubtitleDetection", false)
@@ -820,6 +825,15 @@ class AppSettings(context: Context) : AreaStore {
     fun onTargetChanged(action: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "target") action()
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        return listener
+    }
+
+    /** PS sesi ayarı değişince çağrılır. */
+    fun onPsAudioChanged(action: () -> Unit): SharedPreferences.OnSharedPreferenceChangeListener {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "psAudioOnDevice") action()
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         return listener

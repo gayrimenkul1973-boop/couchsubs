@@ -921,6 +921,7 @@ private fun DevicesPage(actions: SettingsActions) {
     val context = LocalContext.current
     val settings = Services.settings
     var xboxAudio by remember { mutableStateOf(settings.xboxAudioOnDevice) }
+    var psAudio by remember { mutableStateOf(settings.psAudioOnDevice) }
     Tile(Modifier.fillMaxWidth(), spacing = 0.dp) {
         Column(Modifier.padding(vertical = Tokens.Space.gap), verticalArrangement = Arrangement.spacedBy(Tokens.Space.hair)) {
             SectionTitle(stringResource(R.string.ss_console))
@@ -934,6 +935,11 @@ private fun DevicesPage(actions: SettingsActions) {
             ConsoleIpRow()
             RowItem(stringResource(R.string.profile_psn),
                 stringResource(if (settings.accountId != null) R.string.profile_psn_linked_short else R.string.profile_psn_missing), onClick = actions.onPsn)
+        }
+        if (!settings.xbox) Box(Modifier.padding(vertical = Tokens.Space.gap)) {
+            SwitchRow(stringResource(R.string.settings_ps_audio), stringResource(R.string.settings_ps_audio_short), psAudio) {
+                psAudio = it; settings.psAudioOnDevice = it
+            }
         }
         // Yalnız Xbox: uzaktan oynatmada Xbox sesi istemciye verip TV'yi susturabilir (PS5'te ses TV'de kalır).
         if (settings.xbox) Box(Modifier.padding(vertical = Tokens.Space.gap)) {

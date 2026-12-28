@@ -489,6 +489,9 @@ typedef struct {
 	CouchSubsVideoDecoder decoder;
 	jobject listener;
 	jmethodID on_event;
+	jobject audio_listener;
+	jmethodID on_audio_header;
+	jmethodID on_audio_frame;
 } cs_session;
 
 static int cs_quit_reason(ChiakiQuitReason reason)
@@ -582,8 +585,64 @@ static void cs_session_free(JNIEnv *env, cs_session *session)
 	couchsubs_video_decoder_fini(&session->decoder, env);
 	if(session->listener)
 		(*env)->DeleteGlobalRef(env, session->listener);
+	if(session->audio_listener)
+		(*env)->DeleteGlobalRef(env, session->audio_listener);
 	cs_sink_fini(&session->sink);
 	free(session);
+}
+
+/* PS oyun sesi: ham Opus paketleri Kotlin'e verilir (PsAudioPlayer). İş parçacığı bir kez bağlanır, biterken ayrılır. */
+static pthread_key_t cs_audio_key;
+static pthread_once_t cs_audio_key_once = PTHREAD_ONCE_INIT;
+
+static void cs_audio_detach(void *unused)
+{
+	(void)unused;
+	(*global_vm)->DetachCurrentThread(global_vm);
+}
+
+static void cs_audio_key_create(void)
+{
+	pthread_key_create(&cs_audio_key, cs_audio_detach);
+}
+
+static JNIEnv *cs_audio_env(void)
+{
+	JNIEnv *env = NULL;
+	if((*global_vm)->GetEnv(global_vm, (void **)&env, JNI_VERSION_1_6) == JNI_OK)
+		return env;
+	if((*global_vm)->AttachCurrentThread(global_vm, &env, NULL) != JNI_OK)
+		return NULL;
+	pthread_once(&cs_audio_key_once, cs_audio_key_create);
+	pthread_setspecific(cs_audio_key, env);
+	return env;
+}
+
+static void cs_audio_header(ChiakiAudioHeader *header, void *user)
+{
+	cs_session *session = user;
+	JNIEnv *env = cs_audio_env();
+	if(!env || !header)
+		return;
+	(*env)->CallVoidMethod(env, session->audio_listener, session->on_audio_header, (jint)header->channels, (jint)header->rate);
+	if((*env)->ExceptionCheck(env))
+		(*env)->ExceptionClear(env);
+}
+
+static void cs_audio_frame(uint8_t *buf, size_t size, void *user)
+{
+	cs_session *session = user;
+	JNIEnv *env = buf && size ? cs_audio_env() : NULL;
+	if(!env)
+		return;
+	jbyteArray data = byte_array(env, buf, size);
+	if(data)
+	{
+		(*env)->CallVoidMethod(env, session->audio_listener, session->on_audio_frame, data);
+		(*env)->DeleteLocalRef(env, data);
+	}
+	if((*env)->ExceptionCheck(env))
+		(*env)->ExceptionClear(env);
 }
 
 /* Oturumu başlatır; 0 dönerse lastError'a nedeni yazar. listener.onEvent(type, reason, text) libchiaki'nin iş
@@ -591,7 +650,7 @@ static void cs_session_free(JNIEnv *env, cs_session *session)
  * çıkış iş parçacığından verilir (arabellek yalnız çağrı süresince geçerlidir). */
 JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring host_string, jbyteArray regist_key_array,
 		jbyteArray morning_array, jbyteArray account_array, jint width, jint height, jboolean ps5, jobject frame_listener,
-		jboolean swap_decoder, jobject listener, jobject outcome)
+		jboolean swap_decoder, jobject listener, jobject outcome, jobject audio_listener)
 {
 	(void)cls;
 	cs_session *session = calloc(1, sizeof(cs_session));
@@ -601,6 +660,11 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	chiaki_log_init(&session->log, LOG_MASK, cs_sink_cb, &session->sink);
 	session->listener = (*env)->NewGlobalRef(env, listener);
 	session->on_event = (*env)->GetMethodID(env, (*env)->GetObjectClass(env, listener), "onEvent", "(IILjava/lang/String;)V");
+
+	session->audio_listener = (*env)->NewGlobalRef(env, audio_listener);
+	jclass audio_class = (*env)->GetObjectClass(env, audio_listener);
+	session->on_audio_header = (*env)->GetMethodID(env, audio_class, "onHeader", "(II)V");
+	session->on_audio_frame = (*env)->GetMethodID(env, audio_class, "onFrame", "([B)V");
 
 	if(couchsubs_video_decoder_init(&session->decoder, &session->log, width, height) != CHIAKI_ERR_SUCCESS
 			|| !couchsubs_video_decoder_start(&session->decoder, env, frame_listener, swap_decoder == JNI_TRUE))
@@ -630,7 +694,7 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	info.video_profile_auto_downgrade = true;
 	info.enable_keyboard = false;
 	info.enable_dualsense = false;
-	info.audio_video_disabled = CHIAKI_AUDIO_DISABLED;
+	info.audio_video_disabled = CHIAKI_NONE_DISABLED;
 	info.auto_regist = false;
 	info.holepunch_session = NULL;
 	info.rudp_sock = NULL;
@@ -649,6 +713,8 @@ JNIEXPORT jlong JNICALL JNI_FCN(sessionStart)(JNIEnv *env, jclass cls, jstring h
 	}
 	chiaki_session_set_event_cb(&session->session, cs_session_event, session);
 	chiaki_session_set_video_sample_cb(&session->session, couchsubs_video_decoder_video_sample, &session->decoder);
+	ChiakiAudioSink audio_sink = { .user = session, .header_cb = cs_audio_header, .frame_cb = cs_audio_frame };
+	chiaki_session_set_audio_sink(&session->session, &audio_sink);
 	ChiakiCtrlDisplaySink display_sink = { .user = session, .cantdisplay_cb = cs_session_cant_display };
 	chiaki_session_ctrl_set_display_sink(&session->session, &display_sink);
 	err = chiaki_session_start(&session->session);

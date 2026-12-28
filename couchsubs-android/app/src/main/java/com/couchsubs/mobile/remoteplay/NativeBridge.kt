@@ -34,6 +34,12 @@ fun interface NativeFrameListener {
     fun onFrame(buffer: ByteBuffer, width: Int, height: Int, rowStride: Int, colorFormat: Int, chroma: Boolean)
 }
 
+/** PS oyun sesi: ham Opus paketleri, libchiaki'nin iş parçacığından gelir. */
+interface NativeAudioListener {
+    fun onHeader(channels: Int, rate: Int)
+    fun onFrame(data: ByteArray)
+}
+
 /** libchiaki'ye JNI köprüsü (app/src/main/cpp/couchsubs-jni.c). */
 object NativeBridge {
     const val EVENT_CONNECTED = 1
@@ -79,6 +85,7 @@ object NativeBridge {
         /** Üreticiye göre seçilen çözücü türünün (yazılım/donanım) tersiyle başla (önceki oturumda görüntü gelmedi). */
         swapDecoder: Boolean,
         listener: NativeSessionListener, outcome: NativeOutcome,
+        audioListener: NativeAudioListener,
     ): Long
     @JvmStatic external fun sessionStop(ptr: Long)
     /** PS5'in istediği giriş şifresini (ASCII rakamlar) gönderir; 0 başarı. Olay geri çağrısından çağrılmamalı. */
