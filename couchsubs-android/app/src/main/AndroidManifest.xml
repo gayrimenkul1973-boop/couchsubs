@@ -19,6 +19,10 @@
 
     <!-- largeHeap: uygulamayla gelen sekiz oyun paketi bellekte ~50 MB tutar; Compose, ML Kit ve görüntü akışıyla birlikte
          varsayılan sınır zayıf telefonda yetmiyor, çeviri başlarken uygulama kapanıyordu. -->
+    <queries>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
     <application
         android:name=".CouchSubsApp"
         android:allowBackup="false"
