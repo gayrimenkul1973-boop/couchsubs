@@ -24,6 +24,19 @@ jobs:
           echo "COUCHSUBS_PYTHON=$RUNNER_TEMP/venv/bin/python3" >> "$GITHUB_ENV"
       - name: NDK ve CMake
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+      - name: Ses paketi
+        run: |
+          B=https://github.com/k2-fsa/sherpa-onnx/releases/download
+          mkdir -p couchsubs-android/app/libs couchsubs-android/app/src/main/assets/supertonic
+          curl -fsSL -o couchsubs-android/app/libs/sherpa-onnx.aar $B/v2.0.4/sherpa-onnx-static-link-onnxruntime-2.0.4.aar
+          curl -fsSL -o model.tar.bz2 $B/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
+          tar xjf model.tar.bz2 --strip-components=1 -C couchsubs-android/app/src/main/assets/supertonic
+          ls -l couchsubs-android/app/src/main/assets/supertonic
+      - name: Sabit imza (sonraki surumler uzerine kurulsun)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - name: Derle
         working-directory: couchsubs-android
         env:

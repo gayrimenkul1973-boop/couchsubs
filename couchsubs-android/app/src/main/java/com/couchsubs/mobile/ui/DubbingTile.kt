@@ -112,9 +112,13 @@ private fun voiceLabel(voice: DubbingVoice): String = stringResource(when (voice
     DubbingVoice.FEMALE_1 -> R.string.dubbing_voice_female_1
     DubbingVoice.FEMALE_2 -> R.string.dubbing_voice_female_2
     DubbingVoice.FEMALE_3 -> R.string.dubbing_voice_female_3
+    DubbingVoice.FEMALE_4 -> R.string.dubbing_voice_female_4
+    DubbingVoice.FEMALE_5 -> R.string.dubbing_voice_female_5
     DubbingVoice.MALE_1 -> R.string.dubbing_voice_male_1
     DubbingVoice.MALE_2 -> R.string.dubbing_voice_male_2
     DubbingVoice.MALE_3 -> R.string.dubbing_voice_male_3
+    DubbingVoice.MALE_4 -> R.string.dubbing_voice_male_4
+    DubbingVoice.MALE_5 -> R.string.dubbing_voice_male_5
 })
 
 /** "OLD MAN" → "Old Man" (Mac/iPhone DubbingCard ile aynı). */

@@ -345,6 +345,8 @@ tasks.withType(Test).configureEach {
 }
 
 dependencies {
+    // Dublaj sesleri: sherpa-onnx (Apache-2.0); AAR ve Supertonic 3 modeli (OpenRAIL-M) derleme iş akışında indirilir.
+    implementation files('libs/sherpa-onnx.aar')
     // LG/Samsung oturum başlatma: yalnız yerel TV WebSocket denetimi (Apache-2.0).
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     // "Başka bir cihazda göster" adresinin QR kodu; yalnız çekirdek kodlayıcı (Apache-2.0).

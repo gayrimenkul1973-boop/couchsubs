@@ -52,6 +52,9 @@ class PhoneDubber(context: Context) {
         ready.countDown()
     }
 
+    private val natural = NaturalVoice(appContext)
+    @Volatile private var player: android.media.MediaPlayer? = null
+
     /** Altyazı sunucusu (çeviri sürerken); yoksa TV'ye ses gitmez. */
     @Volatile var server: SubtitleServer? = null
     /** Yeni bir karaktere ses verildi; ayarlara kaydedilir (JSON, bkz. [VoiceCast.toJson]). */
@@ -75,6 +78,7 @@ class PhoneDubber(context: Context) {
 
     /** Telefonda Türkçe ses var mı (yoksa ayarlarda ses paketinin nereden ekleneceği yazar). */
     fun hasTurkishVoice(): Boolean {
+        if (natural.available) return true
         ready.await(2, TimeUnit.SECONDS)
         return turkish
     }
@@ -87,6 +91,7 @@ class PhoneDubber(context: Context) {
 
     /** Seslendirme kartı açılınca ve uygulamaya dönülünce: ses listesi yeniden okunur, bilinmeyen sesler ölçülür. */
     fun refreshVoices() {
+        if (natural.available) return
         val number = generation.get()
         stale = true
         worker.execute {
@@ -117,6 +122,11 @@ class PhoneDubber(context: Context) {
         val number = generation.get()
         worker.execute {
             if (!ready.await(5, TimeUnit.SECONDS) || generation.get() != number) return@execute
+            val file = File(appContext.cacheDir, "speech.wav")
+            if (natural.synthesize(PREVIEW, voice, file)) {
+                if (generation.get() == number) play(number, file)
+                return@execute
+            }
             use(voice)
             perform(number, "preview-$number") { id -> tts.speak(PREVIEW, TextToSpeech.QUEUE_FLUSH, null, id) }
             measureVoices(number)
@@ -126,6 +136,7 @@ class PhoneDubber(context: Context) {
     fun stop() {
         generation.incrementAndGet()
         runCatching { tts.stop() }
+        runCatching { player?.stop() }
         done.values.forEach { it.countDown() }
         done.clear()
         server?.stopSpeech()
@@ -138,6 +149,17 @@ class PhoneDubber(context: Context) {
             val before = cast.assignments
             val voice = cast.voiceFor(line)
             if (cast.assignments != before) cast.toJson().let { json -> castJson = json; onCastChanged?.invoke(json) }
+            val speech = File(appContext.cacheDir, "speech.wav")
+            if (natural.synthesize(line.turkish, voice, speech)) {
+                if (generation.get() != number) return
+                if (output == DubbingOutput.PHONE) play(number, speech) else {
+                    val wav = speech.readBytes()
+                    val milliseconds = wavDurationMs(wav) ?: continue
+                    server?.sendSpeech(wav, milliseconds)
+                    sleepUnlessStopped(number, milliseconds + 250L)
+                }
+                continue
+            }
             use(voice)
             val name = "line-$number-${System.nanoTime()}"
             when (output) {
@@ -153,6 +175,24 @@ class PhoneDubber(context: Context) {
                     sleepUnlessStopped(number, milliseconds + 250L)
                 }
             }
+        }
+    }
+
+    /** WAV dosyasını bu cihazda çalar ve bitmesini bekler; [stop] araya girerse döner. */
+    private fun play(number: Int, file: File) {
+        val media = android.media.MediaPlayer()
+        try {
+            media.setDataSource(file.absolutePath)
+            media.prepare()
+            val length = media.duration.toLong()
+            player = media
+            media.start()
+            sleepUnlessStopped(number, length + 100L)
+        } catch (error: Exception) {
+            Log.w(TAG, "play", error)
+        } finally {
+            player = null
+            media.release()
         }
     }
 
@@ -212,6 +252,7 @@ class PhoneDubber(context: Context) {
      * ve saklanır. Konuşma bitmişken yapılır; yeni altyazı gelince ([generation]) hemen bırakılır, kalanı sonra ölçülür.
      */
     private fun measureVoices(number: Int) {
+        if (natural.available) return
         var changed = false
         while (generation.get() == number) {
             val name = voices.next() ?: break

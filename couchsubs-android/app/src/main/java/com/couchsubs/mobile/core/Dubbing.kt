@@ -14,9 +14,13 @@ enum class DubbingVoice(val id: String, val female: Boolean) {
     FEMALE_1("female_1", true),
     FEMALE_2("female_2", true),
     FEMALE_3("female_3", true),
+    FEMALE_4("female_4", true),
+    FEMALE_5("female_5", true),
     MALE_1("male_1", false),
     MALE_2("male_2", false),
-    MALE_3("male_3", false);
+    MALE_3("male_3", false),
+    MALE_4("male_4", false),
+    MALE_5("male_5", false);
 
     companion object {
         fun of(id: String?): DubbingVoice? = entries.firstOrNull { it.id == id }

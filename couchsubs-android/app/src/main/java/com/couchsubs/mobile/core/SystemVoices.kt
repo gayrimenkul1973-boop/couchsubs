@@ -27,7 +27,7 @@ object SystemVoices {
         val own = ordered(voices.filter { it.gender == wanted.gender }, wanted.gender)
         if (own.isNotEmpty()) {
             // Ses başka bir türle paylaşılmıyorsa olduğu gibi konuşur; paylaşılıyorsa tonla ayrılır.
-            val shared = (0 until 3).any { it != slot && it % own.size == slot % own.size }
+            val shared = (0 until DubbingVoice.entries.count { it.female == wanted.female }).any { it != slot && it % own.size == slot % own.size }
             return choice(own[slot % own.size].id, if (shared) ownTone(wanted) else 1f to 1f)
         }
         // Bu cinsiyette ses yok: cinsiyeti bilinmeyen ses varsa orta karar, yoksa karşı cinsiyetten belirgin kaydırma.
@@ -58,9 +58,13 @@ object SystemVoices {
 
     /** Kendi cinsiyetinden tek (ya da paylaşılan) ses: küçük fark yeter. Erkek değerleri Tolga'da öteden beri kullanılanlar. */
     private fun ownTone(voice: DubbingVoice) = when (voice) {
+        DubbingVoice.FEMALE_4 -> 1.12f to 1f
+        DubbingVoice.FEMALE_5 -> 1f to 1.1f
         DubbingVoice.FEMALE_1 -> 1.2f to 1.08f
         DubbingVoice.FEMALE_2 -> 0.95f to 0.95f
         DubbingVoice.FEMALE_3 -> 1.08f to 1.05f
+        DubbingVoice.MALE_4 -> 0.9f to 1f
+        DubbingVoice.MALE_5 -> 1f to 1f
         DubbingVoice.MALE_1 -> 0.85f to 0.95f
         DubbingVoice.MALE_2 -> 1.05f to 1.15f
         DubbingVoice.MALE_3 -> 0.95f to 1.05f
@@ -71,9 +75,13 @@ object SystemVoices {
      * sesini 118-145 Hz'e indirir.
      */
     private fun crossedTone(voice: DubbingVoice) = when (voice) {
+        DubbingVoice.FEMALE_4 -> 1.12f to 1f
+        DubbingVoice.FEMALE_5 -> 1f to 1.1f
         DubbingVoice.FEMALE_1 -> 1.55f to 1.1f
         DubbingVoice.FEMALE_2 -> 1.4f to 1f
         DubbingVoice.FEMALE_3 -> 1.48f to 1.05f
+        DubbingVoice.MALE_4 -> 0.9f to 1f
+        DubbingVoice.MALE_5 -> 1f to 1f
         DubbingVoice.MALE_1 -> 0.58f to 0.95f
         DubbingVoice.MALE_2 -> 0.66f to 1.15f
         DubbingVoice.MALE_3 -> 0.62f to 1.05f
@@ -81,9 +89,13 @@ object SystemVoices {
 
     /** Cinsiyeti (henüz) bilinmeyen sesten: iki yönde de orta karar. */
     private fun unknownTone(voice: DubbingVoice) = when (voice) {
+        DubbingVoice.FEMALE_4 -> 1.12f to 1f
+        DubbingVoice.FEMALE_5 -> 1f to 1.1f
         DubbingVoice.FEMALE_1 -> 1.3f to 1.1f
         DubbingVoice.FEMALE_2 -> 1.15f to 1f
         DubbingVoice.FEMALE_3 -> 1.22f to 1.05f
+        DubbingVoice.MALE_4 -> 0.9f to 1f
+        DubbingVoice.MALE_5 -> 1f to 1f
         DubbingVoice.MALE_1 -> 0.7f to 0.95f
         DubbingVoice.MALE_2 -> 0.82f to 1.15f
         DubbingVoice.MALE_3 -> 0.76f to 1.05f
